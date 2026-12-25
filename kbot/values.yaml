@@ -10,7 +10,7 @@ image:
   registry: "ghcr.io"
   repository: "helenzalizniuk/kbot"
   pullPolicy: IfNotPresent
-  tag: "v1.0.0-144953f"
+  tag: "v1.0.0-f4f7f82"
   os: linux
   arch: amd64
 
