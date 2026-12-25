@@ -32,7 +32,7 @@ spec:
       securityContext:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-containers:
+      containers:
         - name: {{ .Release.Name }}
           {{- with .Values.securityContext }}
           securityContext:
