@@ -1,0 +1,65 @@
+name: CI/CD to GHCR
+
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: helenzalizniuk/kbot
+  VERSION: v1.0.0
+  TARGET_OS: linux
+  TARGET_ARCH: amd64
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry (ghcr.io)
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set short SHA and image tags
+        id: vars
+        run: |
+          SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "chart_tag=${VERSION}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "full_image=${REGISTRY}/${IMAGE_NAME}:${VERSION}-${SHORT_SHA}-${TARGET_OS}-${TARGET_ARCH}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ env.TARGET_OS }}/${{ env.TARGET_ARCH }}
+          push: true
+          tags: ${{ steps.vars.outputs.full_image }}
+
+      - name: Update image tag in kbot/values.yaml
+        run: |
+          if [ -f "kbot/values.yaml" ]; then
+            sed -i "s|tag:.*|tag: \"${{ steps.vars.outputs.chart_tag }}\"|g" kbot/values.yaml
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add kbot/values.yaml
+            git diff --cached --quiet || git commit -m "chore: update image tag to ${{ steps.vars.outputs.chart_tag }} [skip ci]"
+            git push
+          else
+            echo "kbot/values.yaml not found, skipping tag update"
+          fi
